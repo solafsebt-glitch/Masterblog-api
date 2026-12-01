@@ -44,6 +44,19 @@ def validate_post_payload(data):
     return missing_fields
 
 
+def validate_update_payload(data):
+    """Validate optional fields for updating an existing post."""
+    if not isinstance(data, dict):
+        return "Request body must be a valid JSON object."
+
+    for field in ("title", "content"):
+        if field in data and data[field] is not None:
+            if not isinstance(data[field], str) or not data[field].strip():
+                return f"Field '{field}' must be a non-empty string."
+
+    return None
+
+
 def find_post_by_id(post_id):
     """Find and return a post dictionary by its integer ID, or None if not found."""
     for post in POSTS:
@@ -149,6 +162,28 @@ def add_post():
     }
     POSTS.append(new_post)
     return jsonify(new_post), 201
+
+
+@app.route("/api/posts/<int:post_id>", methods=["PUT"])
+def update_post(post_id):
+    """Update an existing blog post's title and/or content by ID."""
+    post = find_post_by_id(post_id)
+
+    if post is None:
+        return jsonify({"error": f"Post with id {post_id} was not found."}), 404
+
+    data = request.get_json(silent=True)
+    validation_error = validate_update_payload(data)
+    if validation_error:
+        return jsonify({"error": validation_error}), 400
+
+    if "title" in data and data["title"] is not None:
+        post["title"] = data["title"].strip()
+
+    if "content" in data and data["content"] is not None:
+        post["content"] = data["content"].strip()
+
+    return jsonify(post), 200
 
 
 @app.route("/api/posts/<int:post_id>", methods=["DELETE"])
